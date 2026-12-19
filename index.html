@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Expiry Tracker</title>
+<meta name="theme-color" content="#232323">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Expiry">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@1,600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f1ea,#141413);--card:light-dark(#fff,#1f1e1c);--ink:light-dark(#232323,#f1ede4);
+--mute:light-dark(#77736b,#a29d93);--line:light-dark(#e6e1d6,#34322e);--gold:#e9c47f;--gold-d:light-dark(#9a7330,#e9c47f);
+--on-gold:#232323;--field:light-dark(#faf8f3,#282724);--top:#232323;
+--red:light-dark(#b42318,#ff8a80);--red-bg:light-dark(#fde8e6,#3a1e1b);
+--amber:light-dark(#9a6a00,#f2c14e);--amber-bg:light-dark(#fdf3dc,#33290f);
+--green:light-dark(#1f7a3d,#7ddc9a);--green-bg:light-dark(#e3f4e8,#17301f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+header{background:var(--top);color:#f4f1ea;padding:calc(18px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 16px calc(16px + env(safe-area-inset-left))}
+.wrap{max-width:560px;margin:0 auto}
+.brand{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+h1{font:italic 600 32px/1.05 "Playfair Display",Georgia,serif;margin:0}
+h1 span{color:var(--gold)}
+.gear{background:none;border:1px solid #4a4843;border-radius:10px;color:#f4f1ea;min-height:40px;padding:0 12px;font-size:14px}
+.sub-h{color:#cfcac0;font-size:14px;margin:6px 0 0}
+main{padding:14px 16px 48px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+.lab{font-size:13px;font-weight:600;color:var(--mute);margin:0 0 6px}
+.date{display:grid;grid-template-columns:48px 1fr 48px;align-items:center;gap:8px;text-align:center}
+.date button.nav{min-height:52px;border:1px solid var(--line);border-radius:12px;background:var(--field);font-size:24px;line-height:1}
+.date label{position:relative;font-weight:700;cursor:pointer;font-size:19px}
+.date label small{display:block;font-weight:500;color:var(--mute);font-size:13px}
+.date input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.todaybtn{width:100%;margin-top:10px;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--field);font-weight:600;color:var(--mute)}
+.todaybtn.hot{background:var(--gold);border-color:var(--gold);color:var(--on-gold)}
+h2{font-size:17px;margin:0 0 2px}
+.hint{font-size:13px;color:var(--mute);margin:0 0 12px}
+.item{display:grid;grid-template-columns:1fr auto;gap:10px 12px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.item .nm{font-weight:700;font-size:17px}
+.item .days{color:var(--mute);font-size:13px}
+.item .exp{text-align:right}
+.item .exp .d{font-weight:700;font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.badge{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:3px 9px;margin-top:3px;white-space:nowrap}
+.badge.green{background:var(--green-bg);color:var(--green)}
+.badge.amber{background:var(--amber-bg);color:var(--amber)}
+.badge.red{background:var(--red-bg);color:var(--red)}
+.item .edit{grid-column:1/-1;display:none;flex-wrap:wrap;gap:8px}
+.item.open .edit{display:flex}
+.item .edit .ed-name{flex:1 1 100%}
+.item .edit .ed-days{flex:0 0 90px;text-align:center}
+.item .edit .mini{flex:1 1 auto}
+.item.open{background:var(--field);border-radius:12px;padding:12px;margin:2px 0}
+input.t{width:100%;min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 12px;font-size:16px}
+input.t.num{text-align:center}
+.mini{min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 12px;font-weight:600;font-size:14px}
+.mini.del{color:var(--red);border-color:var(--red)}
+.tap{font-size:12px;color:var(--mute);text-align:right;grid-column:2}
+.add{display:grid;grid-template-columns:1fr 92px auto;gap:8px;align-items:center}
+.add input{min-height:50px}
+.addbtn{min-height:50px;border:0;border-radius:12px;background:var(--gold);color:var(--on-gold);font-weight:700;font-size:15px;padding:0 16px}
+.empty{color:var(--mute);text-align:center;padding:24px 8px;font-size:15px}
+.foot{color:var(--mute);font-size:12px;text-align:center;margin-top:18px;line-height:1.6}
+dialog{border:0;border-radius:16px;padding:0;background:var(--card);color:var(--ink);max-width:340px;width:92%}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+.dlg{padding:20px}
+.dlg h3{margin:0 0 6px;font-size:18px}
+.dlg p{margin:0 0 14px;color:var(--mute);font-size:14px}
+.dlg .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dlg button{min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--field);font-weight:600}
+.dlg button.go{background:var(--gold);border-color:var(--gold);color:var(--on-gold)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:14px}
+.seg button{min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--mute);font-weight:600;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:var(--on-gold)}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="brand">
+      <h1>Expiry <span>Tracker</span></h1>
+      <button class="gear" id="theme" title="Theme">Theme</button>
+    </div>
+    <p class="sub-h">Pick a date, see every product's expiry at once.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="card">
+    <p class="lab">START DATE (stock / production day)</p>
+    <div class="date">
+      <button class="nav" id="prev" aria-label="Previous day">‹</button>
+      <label>
+        <span id="dateText">—</span>
+        <small id="dateSub">tap to change</small>
+        <input type="date" id="dateInput">
+      </label>
+      <button class="nav" id="next" aria-label="Next day">›</button>
+    </div>
+    <button class="todaybtn hot" id="todayBtn">● Today</button>
+  </div>
+
+  <div class="card">
+    <h2>Products</h2>
+    <p class="hint">Expiry = start date + shelf life. Days left counts from today. Tap a product to edit.</p>
+    <div class="seg" role="group" aria-label="Sort">
+      <button id="sortExp" aria-pressed="true">Soonest first</button>
+      <button id="sortName" aria-pressed="false">By name</button>
+    </div>
+    <div id="list"></div>
+  </div>
+
+  <div class="card">
+    <h2>Add a product</h2>
+    <p class="hint">Name and how many days it lasts.</p>
+    <div class="add">
+      <input class="t" id="addName" placeholder="e.g. Birra Italy" autocomplete="off">
+      <input class="t num" id="addDays" type="number" inputmode="numeric" placeholder="days">
+      <button class="addbtn" id="addBtn">Add</button>
+    </div>
+  </div>
+
+  <p class="foot">Everything saves on this phone automatically.<br>No internet needed after it loads.</p>
+</main>
+
+<dialog id="confirm">
+  <div class="dlg">
+    <h3 id="cfTitle">Delete?</h3>
+    <p id="cfMsg"></p>
+    <div class="btns">
+      <button id="cfNo">Cancel</button>
+      <button class="go" id="cfYes">Delete</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const DAY = 86400000;
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const WD = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+// ---- state ----
+const SEED = [{id:1, name:'Birra Italy', days:30}];
+let store = load();
+function load(){
+  try{
+    const s = JSON.parse(localStorage.getItem('expiry_v1'));
+    if(s && Array.isArray(s.products)) return s;
+  }catch(e){}
+  return {products: SEED.slice(), sort:'exp', theme:'auto'};
+}
+function save(){ localStorage.setItem('expiry_v1', JSON.stringify(store)); }
+
+// start date (not persisted on purpose: defaults to today every open)
+let start = midnight(new Date());
+let openId = null;
+
+function midnight(d){ const x = new Date(d); x.setHours(0,0,0,0); return x; }
+function isToday(d){ return +midnight(d) === +midnight(new Date()); }
+function fmt(d){ return WD[d.getDay()]+', '+d.getDate()+' '+MONTHS[d.getMonth()]+' '+d.getFullYear(); }
+function toISO(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+
+function renderDate(){
+  $('dateText').textContent = fmt(start);
+  $('dateSub').textContent = isToday(start) ? 'today · tap to change' : 'tap to change';
+  $('dateInput').value = toISO(start);
+  $('todayBtn').classList.toggle('hot', isToday(start));
+  $('todayBtn').textContent = isToday(start) ? '● Today' : '↩ Back to today';
+}
+
+function daysLeftInfo(expiry){
+  const today = midnight(new Date());
+  const left = Math.round((+expiry - +today)/DAY);
+  if(left < 0)  return {cls:'red',  txt:(-left)+ (left===-1?' day ago':' days ago')+' · EXPIRED'};
+  if(left === 0)return {cls:'red',  txt:'EXPIRES TODAY'};
+  if(left <= 7) return {cls:'amber',txt:left+(left===1?' day left':' days left')};
+  return {cls:'green', txt:left+' days left'};
+}
+
+function renderList(){
+  const list = $('list');
+  list.innerHTML = '';
+  let items = store.products.map(p => ({...p, exp: midnight(new Date(+start + p.days*DAY))}));
+  if(store.sort === 'name') items.sort((a,b)=>a.name.localeCompare(b.name));
+  else items.sort((a,b)=> +a.exp - +b.exp);
+  if(!items.length){ list.innerHTML = '<div class="empty">No products yet. Add one below 👇</div>'; return; }
+  for(const it of items){
+    const info = daysLeftInfo(it.exp);
+    const el = document.createElement('div');
+    el.className = 'item' + (openId===it.id ? ' open':'');
+    el.innerHTML = `
+      <div class="who" data-open="${it.id}">
+        <div class="nm">${esc(it.name)}</div>
+        <div class="days">${it.days} day shelf life</div>
+      </div>
+      <div class="exp" data-open="${it.id}">
+        <div class="d">${it.exp.getDate()} ${MONTHS[it.exp.getMonth()]} ${it.exp.getFullYear()}</div>
+        <span class="badge ${info.cls}">${info.txt}</span>
+      </div>
+      <div class="edit">
+        <input class="t ed-name" value="${esc(it.name)}" data-id="${it.id}">
+        <input class="t num ed-days" type="number" inputmode="numeric" value="${it.days}" data-id="${it.id}">
+        <button class="mini save" data-id="${it.id}">Save</button>
+        <button class="mini del" data-id="${it.id}">Delete</button>
+      </div>`;
+    list.appendChild(el);
+  }
+}
+function esc(s){ return String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+function render(){ renderDate(); renderList(); }
+
+// ---- events ----
+$('prev').onclick = () => { start = midnight(new Date(+start - DAY)); render(); };
+$('next').onclick = () => { start = midnight(new Date(+start + DAY)); render(); };
+$('todayBtn').onclick = () => { start = midnight(new Date()); render(); };
+$('dateInput').onchange = e => { if(e.target.value){ start = midnight(new Date(e.target.value+'T00:00')); render(); } };
+
+$('addBtn').onclick = () => {
+  const name = $('addName').value.trim();
+  const days = parseInt($('addDays').value, 10);
+  if(!name || !(days >= 0)){ return; }
+  const id = Date.now();
+  store.products.push({id, name, days});
+  save();
+  $('addName').value=''; $('addDays').value='';
+  openId = null; render();
+};
+$('addDays').addEventListener('keydown', e => { if(e.key==='Enter') $('addBtn').click(); });
+
+$('list').addEventListener('click', e => {
+  const open = e.target.closest('[data-open]');
+  if(open){ const id = +open.getAttribute('data-open'); openId = (openId===id? null : id); render(); return; }
+  const save2 = e.target.closest('.save');
+  if(save2){
+    const id = +save2.getAttribute('data-id');
+    const p = store.products.find(x=>x.id===id);
+    const nm = document.querySelector('.ed-name[data-id="'+id+'"]').value.trim();
+    const dy = parseInt(document.querySelector('.ed-days[data-id="'+id+'"]').value,10);
+    if(p && nm && dy>=0){ p.name = nm; p.days = dy; save(); openId=null; render(); }
+    return;
+  }
+  const del = e.target.closest('.del');
+  if(del){ askDelete(+del.getAttribute('data-id')); }
+});
+
+// sort
+$('sortExp').onclick = () => setSort('exp');
+$('sortName').onclick = () => setSort('name');
+function setSort(s){ store.sort=s; save(); $('sortExp').setAttribute('aria-pressed', s==='exp'); $('sortName').setAttribute('aria-pressed', s==='name'); renderList(); }
+
+// delete confirm
+let delId = null;
+function askDelete(id){
+  const p = store.products.find(x=>x.id===id); if(!p) return;
+  delId = id; $('cfMsg').textContent = 'Remove "'+p.name+'" from the list?';
+  $('confirm').showModal();
+}
+$('cfNo').onclick = () => $('confirm').close();
+$('cfYes').onclick = () => { store.products = store.products.filter(x=>x.id!==delId); save(); openId=null; $('confirm').close(); render(); };
+
+// theme
+function applyTheme(){
+  const t = store.theme || 'auto';
+  if(t==='auto') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', t);
+}
+$('theme').onclick = () => {
+  const order = ['auto','light','dark'];
+  store.theme = order[(order.indexOf(store.theme||'auto')+1)%3];
+  save(); applyTheme();
+  $('theme').textContent = store.theme==='auto'?'Theme':store.theme==='light'?'Light':'Dark';
+};
+
+// re-check "today" if the app is left open past midnight
+document.addEventListener('visibilitychange', () => { if(!document.hidden) render(); });
+
+applyTheme();
+$('theme').textContent = store.theme==='auto'?'Theme':store.theme==='light'?'Light':'Dark';
+if(store.sort) setSort(store.sort);
+render();
+</script>
+</body>
+</html>
