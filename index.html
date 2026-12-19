@@ -166,6 +166,10 @@ let start = midnight(new Date());
 let openId = null;
 
 function midnight(d){ const x = new Date(d); x.setHours(0,0,0,0); return x; }
+function addDays(d, n){ const x = midnight(d); x.setDate(x.getDate() + n); return x; } // calendar-safe (handles DST)
+function dayDiff(a, b){ // whole calendar days from a to b
+  return Math.round((Date.UTC(b.getFullYear(),b.getMonth(),b.getDate()) - Date.UTC(a.getFullYear(),a.getMonth(),a.getDate()))/DAY);
+}
 function isToday(d){ return +midnight(d) === +midnight(new Date()); }
 function fmt(d){ return WD[d.getDay()]+', '+d.getDate()+' '+MONTHS[d.getMonth()]+' '+d.getFullYear(); }
 function toISO(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
@@ -179,8 +183,7 @@ function renderDate(){
 }
 
 function daysLeftInfo(expiry){
-  const today = midnight(new Date());
-  const left = Math.round((+expiry - +today)/DAY);
+  const left = dayDiff(midnight(new Date()), expiry);
   if(left < 0)  return {cls:'red',  txt:(-left)+ (left===-1?' day ago':' days ago')+' · EXPIRED'};
   if(left === 0)return {cls:'red',  txt:'EXPIRES TODAY'};
   if(left <= 7) return {cls:'amber',txt:left+(left===1?' day left':' days left')};
@@ -190,7 +193,7 @@ function daysLeftInfo(expiry){
 function renderList(){
   const list = $('list');
   list.innerHTML = '';
-  let items = store.products.map(p => ({...p, exp: midnight(new Date(+start + p.days*DAY))}));
+  let items = store.products.map(p => ({...p, exp: addDays(start, p.days)}));
   if(store.sort === 'name') items.sort((a,b)=>a.name.localeCompare(b.name));
   else items.sort((a,b)=> +a.exp - +b.exp);
   if(!items.length){ list.innerHTML = '<div class="empty">No products yet. Add one below 👇</div>'; return; }
@@ -221,8 +224,8 @@ function esc(s){ return String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;'
 function render(){ renderDate(); renderList(); }
 
 // ---- events ----
-$('prev').onclick = () => { start = midnight(new Date(+start - DAY)); render(); };
-$('next').onclick = () => { start = midnight(new Date(+start + DAY)); render(); };
+$('prev').onclick = () => { start = addDays(start, -1); render(); };
+$('next').onclick = () => { start = addDays(start, 1); render(); };
 $('todayBtn').onclick = () => { start = midnight(new Date()); render(); };
 $('dateInput').onchange = e => { if(e.target.value){ start = midnight(new Date(e.target.value+'T00:00')); render(); } };
 
