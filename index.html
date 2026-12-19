@@ -11,6 +11,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@1,600&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <style>
 :root{color-scheme:light dark;
 --bg:light-dark(#f4f1ea,#141413);--card:light-dark(#fff,#1f1e1c);--ink:light-dark(#232323,#f1ede4);
@@ -32,6 +35,8 @@ h1{font:italic 600 32px/1.05 "Playfair Display",Georgia,serif;margin:0}
 h1 span{color:var(--gold)}
 .gear{background:none;border:1px solid #4a4843;border-radius:10px;color:#f4f1ea;min-height:40px;padding:0 12px;font-size:14px}
 .sub-h{color:#cfcac0;font-size:14px;margin:6px 0 0}
+.sync{color:#9a958b;font-size:12px;margin:8px 0 0;min-height:16px}
+.sync.ok{color:#7ddc9a}.sync.warn{color:#f2c14e}
 main{padding:14px 16px 48px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
 .lab{font-size:13px;font-weight:600;color:var(--mute);margin:0 0 6px}
@@ -91,6 +96,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
       <button class="gear" id="theme" title="Theme">Theme</button>
     </div>
     <p class="sub-h">Pick a date, see every product's expiry at once.</p>
+    <p class="sync" id="sync">Connecting…</p>
   </div>
 </header>
 
@@ -129,7 +135,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     </div>
   </div>
 
-  <p class="foot">Everything saves on this phone automatically.<br>No internet needed after it loads.</p>
+  <p class="foot">Shared across your team's phones in real time.<br>Works offline too — changes sync when back online.</p>
 </main>
 
 <dialog id="confirm">
@@ -150,16 +156,16 @@ const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov
 const WD = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 
 // ---- state ----
-const SEED = [{id:1, name:'Birra Italy', days:30}];
+let cloud = null; // Firebase ref once connected; products then live in the cloud (shared by all phones)
 let store = load();
 function load(){
   try{
     const s = JSON.parse(localStorage.getItem('expiry_v1'));
     if(s && Array.isArray(s.products)) return s;
   }catch(e){}
-  return {products: SEED.slice(), sort:'exp', theme:'auto'};
+  return {products: [], sort:'exp', theme:'auto'};
 }
-function save(){ localStorage.setItem('expiry_v1', JSON.stringify(store)); }
+function save(){ localStorage.setItem('expiry_v1', JSON.stringify(store)); } // local cache + per-phone prefs
 
 // start date (not persisted on purpose: defaults to today every open)
 let start = midnight(new Date());
@@ -233,28 +239,30 @@ $('addBtn').onclick = () => {
   const name = $('addName').value.trim();
   const days = parseInt($('addDays').value, 10);
   if(!name || !(days >= 0)){ return; }
-  const id = Date.now();
-  store.products.push({id, name, days});
-  save();
+  const id = 'p' + Date.now();
+  if(cloud){ cloud.child(id).set({name, days}); }
+  else { store.products.push({id, name, days}); save(); render(); }
   $('addName').value=''; $('addDays').value='';
-  openId = null; render();
+  openId = null;
 };
 $('addDays').addEventListener('keydown', e => { if(e.key==='Enter') $('addBtn').click(); });
 
 $('list').addEventListener('click', e => {
   const open = e.target.closest('[data-open]');
-  if(open){ const id = +open.getAttribute('data-open'); openId = (openId===id? null : id); render(); return; }
+  if(open){ const id = open.getAttribute('data-open'); openId = (openId===id? null : id); render(); return; }
   const save2 = e.target.closest('.save');
   if(save2){
-    const id = +save2.getAttribute('data-id');
-    const p = store.products.find(x=>x.id===id);
+    const id = save2.getAttribute('data-id');
     const nm = document.querySelector('.ed-name[data-id="'+id+'"]').value.trim();
     const dy = parseInt(document.querySelector('.ed-days[data-id="'+id+'"]').value,10);
-    if(p && nm && dy>=0){ p.name = nm; p.days = dy; save(); openId=null; render(); }
+    if(nm && dy>=0){
+      if(cloud){ cloud.child(id).set({name:nm, days:dy}); openId=null; }
+      else { const p = store.products.find(x=>x.id===id); if(p){ p.name=nm; p.days=dy; save(); } openId=null; render(); }
+    }
     return;
   }
   const del = e.target.closest('.del');
-  if(del){ askDelete(+del.getAttribute('data-id')); }
+  if(del){ askDelete(del.getAttribute('data-id')); }
 });
 
 // sort
@@ -270,7 +278,11 @@ function askDelete(id){
   $('confirm').showModal();
 }
 $('cfNo').onclick = () => $('confirm').close();
-$('cfYes').onclick = () => { store.products = store.products.filter(x=>x.id!==delId); save(); openId=null; $('confirm').close(); render(); };
+$('cfYes').onclick = () => {
+  if(cloud){ cloud.child(delId).remove(); }
+  else { store.products = store.products.filter(x=>x.id!==delId); save(); render(); }
+  openId=null; $('confirm').close();
+};
 
 // theme
 function applyTheme(){
@@ -292,6 +304,36 @@ applyTheme();
 $('theme').textContent = store.theme==='auto'?'Theme':store.theme==='light'?'Light':'Dark';
 if(store.sort) setSort(store.sort);
 render();
+
+// ---- cloud sync (Firebase Realtime Database) — shared across all phones ----
+const firebaseConfig = {
+  apiKey: "AIzaSyB9FYv7_bloJkCIDo5uoxOAqy_X-2JxhEs",
+  authDomain: "nudgeboy.firebaseapp.com",
+  databaseURL: "https://nudgeboy-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "nudgeboy",
+  storageBucket: "nudgeboy.firebasestorage.app",
+  messagingSenderId: "394105890983",
+  appId: "1:394105890983:web:e6114746a9087bf0cc1382"
+};
+function setSync(t, cls){ const el = $('sync'); if(el){ el.textContent = t; el.className = 'sync' + (cls ? ' '+cls : ''); } }
+try {
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+  if (firebase.auth) firebase.auth().signInAnonymously().catch(() => {}); // harmless if not enabled yet
+  const ref = db.ref('products');
+  cloud = ref;
+  ref.on('value', snap => {
+    const val = snap.val() || {};
+    store.products = Object.keys(val).map(k => ({id: k, name: val[k].name, days: +val[k].days}));
+    save(); render();
+    setSync('☁ Synced across your phones', 'ok');
+  }, () => setSync('⚠ Offline — showing this phone', 'warn'));
+  db.ref('.info/connected').on('value', s => {
+    if (!s.val()) setSync('⚠ Offline — changes sync when back online', 'warn');
+  });
+} catch (e) {
+  setSync('⚠ Offline — saved on this phone only', 'warn');
+}
 </script>
 </body>
 </html>
