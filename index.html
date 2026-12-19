@@ -34,6 +34,8 @@ header{background:var(--top);color:#f4f1ea;padding:calc(18px + env(safe-area-ins
 h1{font:italic 600 32px/1.05 "Playfair Display",Georgia,serif;margin:0}
 h1 span{color:var(--gold)}
 .gear{background:none;border:1px solid #4a4843;border-radius:10px;color:#f4f1ea;min-height:40px;padding:0 12px;font-size:14px}
+.hbtns{display:flex;gap:6px}
+#refresh{font-size:19px;padding:0 13px;line-height:1}
 .sub-h{color:#cfcac0;font-size:14px;margin:6px 0 0}
 .sync{color:#9a958b;font-size:12px;margin:8px 0 0;min-height:16px}
 .sync.ok{color:#7ddc9a}.sync.warn{color:#f2c14e}
@@ -93,7 +95,10 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <div class="wrap">
     <div class="brand">
       <h1>Expiry <span>Tracker</span></h1>
-      <button class="gear" id="theme" title="Theme">Theme</button>
+      <div class="hbtns">
+        <button class="gear" id="refresh" title="Get the latest version">↻</button>
+        <button class="gear" id="theme" title="Theme">Theme</button>
+      </div>
     </div>
     <p class="sub-h">Pick a date, see every product's expiry at once.</p>
     <p class="sync" id="sync">Connecting…</p>
@@ -290,6 +295,12 @@ function applyTheme(){
   if(t==='auto') document.documentElement.removeAttribute('data-theme');
   else document.documentElement.setAttribute('data-theme', t);
 }
+// Refresh: reload with a cache-busting URL so the newest version loads
+// without having to delete and re-add the home-screen app.
+$('refresh').onclick = () => {
+  setSync('↻ Getting the latest…');
+  location.href = location.pathname + '?v=' + Date.now();
+};
 $('theme').onclick = () => {
   const order = ['auto','light','dark'];
   store.theme = order[(order.indexOf(store.theme||'auto')+1)%3];
